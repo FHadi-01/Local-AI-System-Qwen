@@ -1,0 +1,31 @@
+# Python bytecode and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environments and installed WebUI/MCP packages
+.venv/
+venv/
+webui/.venv/
+mcp/.venv/
+
+# Downloaded model weights, caches, runtime state, telemetry, and logs
+models/
+cache/
+outputs/
+work/*
+!work/.gitkeep
+*.log
+*.sqlite
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Local secrets and machine-specific configuration
+.env
+.env.*
+!.env.example
+secrets.*
+credentials.*
