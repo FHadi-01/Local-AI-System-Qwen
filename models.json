@@ -1,0 +1,28 @@
+{
+  "default_context": 4096,
+  "backends": [
+    {"id": "ollama", "type": "ollama", "url": "http://127.0.0.1:11438", "replace_resident": true}
+  ],
+  "default": ["qwen3.5:4b", "qwen3.5:4b-q4_K_M", "local-qwen3.5-9b:latest", "qwen3.5:9b"],
+  "models": {
+    "local-qwen3.5-9b:latest": {"capabilities": ["chat", "tools", "reasoning", "coding"], "size_mb": 5367, "min_free_vram_mb": 5800, "min_free_ram_mb": 5000, "baseline_context": 4096, "default_context": 4096, "max_context": 16384, "context_mb_per_1k": 96},
+    "qwen3.5:9b": {"capabilities": ["chat", "tools", "reasoning", "coding", "vision"], "min_free_vram_mb": 7100, "min_free_ram_mb": 5000, "max_context": 8192},
+    "qwen3.5:9b-q4_K_M": {"capabilities": ["chat", "tools", "reasoning", "coding", "vision"], "min_free_vram_mb": 7100, "min_free_ram_mb": 5000, "max_context": 8192},
+    "qwen3.5:4b": {"capabilities": ["chat", "tools", "reasoning", "coding", "vision"], "min_free_vram_mb": 4500, "min_free_ram_mb": 3500, "max_context": 16384},
+    "qwen3.5:4b-q4_K_M": {"capabilities": ["chat", "tools", "reasoning", "coding", "vision"], "min_free_vram_mb": 4500, "min_free_ram_mb": 3500, "max_context": 16384},
+    "qwen3.5:2b": {"capabilities": ["chat", "tools", "vision", "coding", "reasoning"], "min_free_vram_mb": 3500, "min_free_ram_mb": 3000, "max_context": 16384},
+    "openbmb/minicpm5-2b:latest": {"capabilities": ["chat", "tools", "reasoning", "coding"], "min_free_vram_mb": 3000, "min_free_ram_mb": 2500, "max_context": 16384},
+    "SparkLLM/Spark-X2.6-4B:q4_k_m": {"capabilities": ["chat", "tools", "reasoning", "coding"], "min_free_vram_mb": 4500, "min_free_ram_mb": 3500, "max_context": 16384},
+    "lfm2.5:8b-a1b-q4_K_M": {"capabilities": ["chat", "tools", "reasoning", "coding"], "min_free_vram_mb": 6100, "min_free_ram_mb": 4000, "max_context": 8192},
+    "gemma4:e4b-it-qat": {"capabilities": ["chat", "tools", "reasoning", "coding", "vision"], "min_free_vram_mb": 6800, "min_free_ram_mb": 5000, "max_context": 8192},
+    "gemma4:e2b-it-qat": {"capabilities": ["chat", "tools", "reasoning", "coding", "vision"], "min_free_vram_mb": 5100, "min_free_ram_mb": 3500, "max_context": 16384},
+    "openai/qwen3.5-9b": {"capabilities": ["chat", "tools", "reasoning", "coding"], "size_mb": 5367, "min_free_vram_mb": 5800, "max_context": 16384, "aliases": ["novelaide/Qwen3.5-9B-Q4_K_M-GGUF"]}
+  },
+  "routes": {
+    "fast": ["qwen3.5:4b", "qwen3.5:4b-q4_K_M", "openbmb/minicpm5-2b:latest", "qwen3.5:2b", "SparkLLM/Spark-X2.6-4B:q4_k_m", "lfm2.5:8b-a1b-q4_K_M", "local-qwen3.5-9b:latest", "openai/qwen3.5-9b", "qwen3.5:9b"],
+    "reasoning": ["local-qwen3.5-9b:latest", "openai/qwen3.5-9b", "qwen3.5:9b", "qwen3.5:9b-q4_K_M", "SparkLLM/Spark-X2.6-4B:q4_k_m", "gemma4:e4b-it-qat", "qwen3.5:4b", "qwen3.5:4b-q4_K_M", "lfm2.5:8b-a1b-q4_K_M", "gemma4:e2b-it-qat", "openbmb/minicpm5-2b:latest", "qwen3.5:2b"],
+    "coding": ["local-qwen3.5-9b:latest", "openai/qwen3.5-9b", "qwen3.5:9b", "SparkLLM/Spark-X2.6-4B:q4_k_m", "qwen3.5:4b", "qwen3.5:4b-q4_K_M", "lfm2.5:8b-a1b-q4_K_M", "gemma4:e4b-it-qat", "openbmb/minicpm5-2b:latest"],
+    "agent": ["local-qwen3.5-9b:latest", "openai/qwen3.5-9b", "qwen3.5:9b", "SparkLLM/Spark-X2.6-4B:q4_k_m", "qwen3.5:4b", "qwen3.5:4b-q4_K_M", "lfm2.5:8b-a1b-q4_K_M", "openbmb/minicpm5-2b:latest", "gemma4:e2b-it-qat", "qwen3.5:2b"],
+    "vision": ["qwen3.5:4b", "qwen3.5:4b-q4_K_M", "gemma4:e2b-it-qat", "gemma4:e4b-it-qat", "qwen3.5:2b", "qwen3.5:9b", "qwen3.5:9b-q4_K_M"]
+  }
+}

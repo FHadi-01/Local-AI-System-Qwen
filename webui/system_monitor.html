@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Resource Monitor | Local AI</title>
+  <style>
+    :root { color-scheme:dark; --bg:#090909; --panel:#151515; --line:#303030; --text:#f2f2f2; --muted:#a1a1a1; --white:#e4e4e4; --light:#bdbdbd; --mid:#929292; --hazard:#e1b647; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% -25%,#191919 0,#090909 58%); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .shell { width:min(1480px,calc(100% - 56px)); margin:0 auto; padding:34px 0 50px; }
+    header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-bottom:22px; padding-bottom:16px; border-bottom:1px solid #272727; }
+    .eyebrow { color:#c8c8c8; font:650 10px/1.2 ui-monospace,Consolas,monospace; letter-spacing:.18em; }
+    h1 { margin:5px 0 0; font-size:32px; line-height:1.1; font-weight:630; letter-spacing:-.035em; }
+    .subtitle { margin:8px 0 0; color:var(--muted); font-size:13px; }
+    .header-actions { display:flex; align-items:center; gap:10px; }
+    .live { display:flex; align-items:center; gap:7px; padding:8px 10px; color:#bdbdbd; font-size:11px; white-space:nowrap; }
+    .dot { width:7px; height:7px; border-radius:50%; background:#777; }
+    .dot.on { background:#e1e1e1; box-shadow:none; }
+    button,.back { border:1px solid #404040; border-radius:7px; background:#1a1a1a; color:#e8e8e8; padding:8px 12px; font:550 12px system-ui,sans-serif; text-decoration:none; cursor:pointer; }
+    button:hover,.back:hover { background:#252525; }
+    nav { display:flex; gap:8px; margin:0 0 16px; padding-bottom:14px; border-bottom:1px solid #292929; }
+    nav a { padding:7px 11px; border:1px solid transparent; border-radius:7px; color:var(--muted); text-decoration:none; font-size:12px; }
+    nav a.active,nav a:hover { border-color:#414141; background:#202020; color:#f2f2f2; }
+    .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; }
+    .card { --tone:var(--white); min-width:0; position:relative; overflow:hidden; padding:17px 18px 13px; border:1px solid #303030; border-radius:9px; background:linear-gradient(145deg,#1a1a1a,#121212); }
+    .card.amber { --tone:var(--light); } .card.violet { --tone:var(--mid); }
+    .card.warning { border-color:#8a6c2b; box-shadow:inset 0 0 0 1px rgba(225,182,71,.12); }
+    .card.warning .card-head { color:var(--hazard); }
+    .card.warning .card-head .dot { background:var(--hazard); }
+    .card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--tone); font:650 10px/1.3 ui-monospace,Consolas,monospace; letter-spacing:.12em; text-transform:uppercase; }
+    .card-head span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .card-head .dot { flex:none; background:var(--tone); }
+    .metric { margin:14px 0 2px; font-size:38px; line-height:1; font-weight:620; letter-spacing:-.045em; font-variant-numeric:tabular-nums; }
+    .unit { color:#c7c7c7; font-size:15px; font-weight:550; letter-spacing:0; }
+    .caption { min-height:20px; overflow:hidden; color:#999; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+    .chart { display:block; width:100%; height:57px; margin-top:12px; overflow:visible; }
+    .chart .area { fill:var(--tone); opacity:.13; }
+    .chart .line { fill:none; stroke:var(--tone); stroke-width:2; vector-effect:non-scaling-stroke; }
+    .chart .threshold { stroke:var(--hazard); stroke-width:1.5; stroke-dasharray:6 5; vector-effect:non-scaling-stroke; opacity:.9; }
+    .section-head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:24px 0 11px; }
+    h2 { margin:0; color:#c9c9c9; font:650 10px/1.3 ui-monospace,Consolas,monospace; letter-spacing:.14em; text-transform:uppercase; }
+    .updated { color:#858585; font-size:10px; }
+    .history-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; }
+    .range-picker { display:flex; gap:5px; }
+    .range-picker button { padding:5px 9px; color:#aaa; font-size:10px; }
+    .range-picker button.active { border-color:#666; background:#303030; color:#fff; }
+    .history-legend { color:#929292; font-size:10px; }
+    .history-legend i { display:inline-block; width:18px; margin:0 5px 3px 0; border-top:2px dashed var(--hazard); vertical-align:middle; }
+    .detail-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; overflow:hidden; border:1px solid #303030; border-radius:8px; background:#303030; }
+    .detail { min-width:0; padding:12px 14px; background:#141414; }
+    .detail-label { color:#9c9c9c; font:600 9px/1.3 ui-monospace,Consolas,monospace; letter-spacing:.1em; text-transform:uppercase; }
+    .detail-value { margin-top:5px; overflow:hidden; color:#ededed; font:550 12px/1.35 ui-monospace,Consolas,monospace; text-overflow:ellipsis; white-space:nowrap; }
+    .inference { padding:18px; border:1px solid #353535; border-radius:9px; background:linear-gradient(135deg,#191919,#111111); }
+    .inference-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+    .model-name { margin-top:7px; overflow:hidden; font-size:19px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .model-sub { margin-top:3px; color:var(--muted); font-size:11px; }
+    .inference-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:1px; margin-top:17px; border:1px solid #303030; border-radius:7px; background:#303030; overflow:hidden; }
+    .inf-stat { min-width:0; padding:11px 12px; background:#111111; }
+    .inf-label { color:#9a9a9a; font:600 9px/1.3 ui-monospace,Consolas,monospace; letter-spacing:.09em; text-transform:uppercase; }
+    .inf-value { margin-top:5px; overflow:hidden; color:#e5e5e5; font:550 14px/1.3 ui-monospace,Consolas,monospace; text-overflow:ellipsis; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .decode-chart { height:75px; margin-top:14px; border-radius:5px; background:#0c0c0c; }
+    .decode-chart .line { stroke:var(--white); }
+    .decode-chart .area { fill:var(--white); opacity:.14; }
+    .footnote { margin:12px 2px 0; color:#818181; font-size:10px; }
+    @media(max-width:850px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .inference-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media(max-width:850px) { .detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:560px) { .shell { width:calc(100% - 24px); padding-top:22px; } header { align-items:flex-start; } h1 { font-size:26px; } .header-actions { flex-direction:column-reverse; align-items:flex-end; gap:3px; } .grid { gap:8px; } .card { padding:12px; } .metric { margin-top:11px; font-size:30px; } .chart { height:45px; } .inference-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div><div class="eyebrow">SYSTEM / 02</div><h1>Resource monitor</h1><p class="subtitle">Live hardware telemetry and local inference performance.</p></div>
+      <div class="header-actions"><div class="live"><span class="dot" id="live-dot"></span><span id="live-label">Connecting</span></div><button id="refresh" type="button">Refresh</button><a class="back" href="/">Back to chat</a></div>
+    </header>
+    <nav aria-label="Monitor sections"><a class="active" href="#overview">Overview</a><a href="#inference">Inference</a></nav>
+    <div class="history-toolbar"><div class="range-picker" role="group" aria-label="Chart history range"><button type="button" data-range="1h" class="active">1 hour</button><button type="button" data-range="6h">6 hours</button><button type="button" data-range="24h">24 hours</button><button type="button" data-range="7d">7 days</button></div><div class="history-legend"><i></i>caution threshold <span id="history-status">Collecting in background</span></div></div>
+    <section id="overview" class="grid" aria-label="Live resource charts">
+      <article class="card"><div class="card-head"><span>GPU utilization</span><i class="dot"></i></div><div class="metric"><span id="gpu-util">--</span><span class="unit">%</span></div><div class="caption" id="gpu-name">NVIDIA GPU</div><svg class="chart" id="chart-gpu" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="GPU utilization history"></svg></article>
+      <article class="card amber"><div class="card-head"><span>GPU temperature</span><i class="dot"></i></div><div class="metric"><span id="gpu-temp">--</span><span class="unit"> C</span></div><div class="caption" id="gpu-clocks">Core -- MHz / Memory -- MHz</div><svg class="chart" id="chart-temp" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="GPU temperature history"></svg></article>
+      <article class="card violet"><div class="card-head"><span>Video memory</span><i class="dot"></i></div><div class="metric"><span id="vram-percent">--</span><span class="unit">%</span></div><div class="caption" id="vram-caption">-- / -- MiB</div><svg class="chart" id="chart-vram" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="Video memory history"></svg></article>
+      <article class="card"><div class="card-head"><span>CPU utilization</span><i class="dot"></i></div><div class="metric"><span id="cpu-util">--</span><span class="unit">%</span></div><div class="caption" id="cpu-caption">System-wide CPU / -- C / -- MHz</div><svg class="chart" id="chart-cpu" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="CPU utilization history"></svg></article>
+      <article class="card violet"><div class="card-head"><span>System memory</span><i class="dot"></i></div><div class="metric"><span id="ram-percent">--</span><span class="unit">%</span></div><div class="caption" id="ram-caption">-- / -- GB</div><svg class="chart" id="chart-ram" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="System memory history"></svg></article>
+      <article class="card amber"><div class="card-head"><span>Workspace disk</span><i class="dot"></i></div><div class="metric"><span id="disk-percent">--</span><span class="unit">%</span></div><div class="caption" id="disk-caption">-- / -- GB</div><svg class="chart" id="chart-disk" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="Disk usage history"></svg></article>
+    </section>
+    <div class="section-head"><h2>Additional telemetry</h2><span class="updated" id="updated-at">Waiting for telemetry</span></div>
+    <section class="detail-grid" aria-label="Additional live metrics">
+      <div class="detail"><div class="detail-label">Cooling fans</div><div class="detail-value" id="fans">--</div></div>
+      <div class="detail"><div class="detail-label">GPU power draw</div><div class="detail-value" id="gpu-power">--</div></div>
+      <div class="detail"><div class="detail-label">Operating mode</div><div class="detail-value" id="mode">--</div></div>
+      <div class="detail"><div class="detail-label">Network throughput</div><div class="detail-value" id="network">--</div></div>
+      <div class="detail"><div class="detail-label">Disk activity</div><div class="detail-value" id="disk-io">--</div></div>
+      <div class="detail"><div class="detail-label">Battery / power</div><div class="detail-value" id="battery">--</div></div>
+      <div class="detail"><div class="detail-label">Frame rate</div><div class="detail-value" id="fps">--</div></div>
+      <div class="detail"><div class="detail-label">Free video memory</div><div class="detail-value" id="vram-free">--</div></div>
+    </section>
+    <section id="inference">
+      <div class="section-head"><h2>Inference profile</h2><span class="updated" id="profile-updated-at">Waiting for telemetry</span></div>
+      <article class="inference">
+        <div class="inference-top"><div><div class="eyebrow">ACTIVE MODEL</div><div class="model-name" id="model-name">Waiting for a model response</div><div class="model-sub" id="model-detail">Start a chat response to populate inference statistics.</div></div><div class="live"><span class="dot" id="inference-dot"></span><span id="inference-state">Idle</span></div></div>
+        <div class="inference-grid">
+          <div class="inf-stat"><div class="inf-label">Decode</div><div class="inf-value" id="decode-rate">-- tok/s</div></div>
+          <div class="inf-stat"><div class="inf-label">Prefill</div><div class="inf-value" id="prefill-rate">-- tok/s</div></div>
+          <div class="inf-stat"><div class="inf-label">End-to-end</div><div class="inf-value" id="request-rate">-- tok/s</div></div>
+          <div class="inf-stat"><div class="inf-label">Session output</div><div class="inf-value" id="output-tokens">0 tokens</div></div>
+          <div class="inf-stat"><div class="inf-label">GPU allocation</div><div class="inf-value" id="gpu-allocation">--</div></div>
+          <div class="inf-stat"><div class="inf-label">Model context</div><div class="inf-value" id="model-context">--</div></div>
+        </div>
+        <svg class="chart decode-chart" id="chart-decode" viewBox="0 0 960 90" preserveAspectRatio="none" aria-label="Recent generation speed"></svg>
+        <div class="footnote" id="rate-note">Live estimates are marked with ~. Backend token timings are used when available.</div>
+      </article>
+    </section>
+    <p class="footnote">Live readings refresh every 1.5 seconds. Background history is sampled every 5 seconds and retained for 7 days. Yellow dashed lines mark caution levels; thresholds are guides, not automatic shutdown limits. Some laptop sensors and FPS require sources the system may not expose.</p>
+  </main>
+  <script defer src="/static/local-ai-system-monitor.js?v=7"></script>
+</body>
+</html>
