@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import codecs
 import ast
+import hashlib
 import json
 import math
 import os
@@ -67,11 +68,15 @@ _BASE_SCHEMAS = [
     _schema("read_file", "Read UTF-8 text with line numbers. Use start_line/end_line to select a range; results are bounded.",
             {"path": _PATH, "start_line": {"type": "integer", "minimum": 1},
              "end_line": {"type": "integer", "minimum": 1}}, ["path"]),
-    _schema("write_file", "Create a UTF-8 text file; replacing an existing file requires explicit overwrite permission.",
+    _schema("file_info", "Inspect exact file byte count, SHA-256 and whether a UTF-8 text file ends with a newline. Use after writes when exact content or line endings matter.",
+            {"path": _PATH}, ["path"]),
+    _schema("write_file", "Create a UTF-8 text file; content is written exactly as supplied, so include a final newline explicitly when requested. Replacing an existing file requires explicit overwrite permission.",
             {"path": _PATH, "content": {"type": "string"}}, ["path", "content"]),
     _schema("edit_file", "Replace an exact text fragment in an existing file. Inspect the original first. Requires explicit overwrite permission; ambiguous matches are rejected unless replace_all is explicitly true.",
             {"path": _PATH, "old_text": {"type": "string"}, "new_text": {"type": "string"},
              "replace_all": {"type": "boolean"}}, ["path", "old_text", "new_text"]),
+    _schema("ensure_final_newline", "Append exactly one final LF or CRLF newline to a text file when it is missing. Useful when a model cannot encode a trailing newline in a write_file call. Requires overwrite permission.",
+            {"path": _PATH, "style": {"type": "string", "enum": ["LF", "CRLF"]}}, ["path"]),
 ]
 _CHECKS = ("python_unittest", "python_pytest", "node_test", "npm_test", "npm_build")
 _COMMAND_SCHEMA = _schema("run_project_check", "Run a predefined project test/build command in the workspace. This is executable project code, enabled only on explicit user opt-in for a trusted project. No arbitrary commands, arguments, or direct shell access.",
@@ -186,7 +191,7 @@ class WorkspaceTools:
     @property
     def schemas(self) -> list[dict]:
         # Copy so integrations cannot accidentally mutate the shared tool policy.
-        base = _BASE_SCHEMAS if self.allow_write else _BASE_SCHEMAS[:4]
+        base = _BASE_SCHEMAS if self.allow_write else _BASE_SCHEMAS[:5]
         return json.loads(json.dumps(base + ([_COMMAND_SCHEMA] if self.allow_commands else [])))
 
     def _target(self, relative: str, *, create_parents: bool = False) -> Path:
@@ -291,6 +296,21 @@ class WorkspaceTools:
         if stop < len(lines) or truncated:
             selected.append(f"[More content may be available. Request a later line range; scan limited to {_MAX_TEXT_BYTES} bytes.]")
         return "\n".join([header, *selected])
+
+    def _file_info(self, path: str) -> str:
+        target = self._regular(path)
+        size = target.stat().st_size
+        if size > _MAX_TEXT_BYTES:
+            raise ToolError("File is too large for exact inspection")
+        raw = target.read_bytes()
+        try:
+            raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ToolError("File is not valid UTF-8 text") from exc
+        return json.dumps({"path": self._rel(target), "size_bytes": len(raw),
+                           "sha256": hashlib.sha256(raw).hexdigest(),
+                           "ends_with_newline": raw.endswith(b"\n"),
+                           "newline_style": "CRLF" if b"\r\n" in raw else "LF" if b"\n" in raw else "none"})
 
     def _walk_files(self, root: Path, deadline: float):
         remaining = [root]
@@ -400,6 +420,21 @@ class WorkspaceTools:
         result = original.replace(old_text, new_text, -1 if replace_all else 1)
         self._write(path, result)
         return f"Edited {self._rel(target)} ({count if replace_all else 1} replacement(s))"
+
+    def _ensure_final_newline(self, path: str, style: str = "LF") -> str:
+        if not self.allow_overwrite:
+            raise ToolError("Adding a final newline requires overwrite permission")
+        if style not in {"LF", "CRLF"}:
+            raise ToolError("style must be LF or CRLF")
+        target = self._regular(path)
+        content, truncated = self._read_text(target, _MAX_TEXT_BYTES)
+        if truncated:
+            raise ToolError("File is too large to edit safely")
+        if content.endswith("\n"):
+            return f"Final newline already present in {self._rel(target)}"
+        suffix = "\n" if style == "LF" else "\r\n"
+        self._write(path, content + suffix)
+        return f"Added {style} final newline to {self._rel(target)}"
 
     def _run_check(self, check: str) -> str:
         if not self.allow_commands or check not in _CHECKS:
@@ -551,7 +586,8 @@ class WorkspaceTools:
                 if isinstance(value, str) and len(value) > _MAX_WRITE_BYTES:
                     raise ToolError("Argument is too large")
             handlers = {"calculate": _calculate, "list_workspace": self._list, "search_workspace": self._search,
-                        "read_file": self._read, "write_file": self._write, "edit_file": self._edit,
+                        "read_file": self._read, "file_info": self._file_info, "write_file": self._write, "edit_file": self._edit,
+                        "ensure_final_newline": self._ensure_final_newline,
                         "run_project_check": self._run_check}
             result = _bounded_output(str(handlers[safe_name](**arguments)))
             ok = safe_name != "run_project_check" or result.startswith("[Exit code: 0]")

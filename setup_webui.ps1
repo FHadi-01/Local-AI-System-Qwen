@@ -22,12 +22,12 @@ if (-not (Test-Path (Join-Path $mcpVenv 'Scripts\python.exe'))) {
 
 $webPython = Join-Path $webVenv 'Scripts\python.exe'
 $mcpPython = Join-Path $mcpVenv 'Scripts\python.exe'
-& $webPython -m pip install --upgrade pip open-webui
+& $webPython -m pip install --upgrade pip open-webui psutil
 if ($LASTEXITCODE -ne 0) { throw 'Open WebUI installation failed. Check your internet connection and rerun this script.' }
 & $mcpPython -m pip install --upgrade pip 'mcp>=1.26,<2'
 if ($LASTEXITCODE -ne 0) { throw 'MCP SDK installation failed. Check your internet connection and rerun this script.' }
 $hudInstaller = Join-Path $root 'webui\install_token_speed_hud.py'
 & $webPython $hudInstaller
 if ($LASTEXITCODE -ne 0) { throw 'Could not install the token speed HUD into Open WebUI.' }
-Write-Host 'Setup complete. Run start_webui.ps1 to launch the harness WebUI and MCP server.'
+Write-Host 'Project G.W.E.N setup complete. Run start_webui.ps1 to launch the WebUI and MCP server.'
 

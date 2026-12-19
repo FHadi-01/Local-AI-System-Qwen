@@ -2,7 +2,7 @@
 param(
     [ValidateSet('Ollama', 'LMStudio')][string]$Backend = 'Ollama',
     [switch]$WorkspaceModels = $true,
-    [ValidateRange(1024,16384)][int]$Context = 4096,
+    [ValidateRange(1024,16384)][int]$Context = 16384,
     [ValidateRange(1024,65535)][int]$Port = 11438,
     [Parameter(ValueFromRemainingArguments=$true)][string[]]$HarnessArguments
 )
@@ -23,7 +23,7 @@ try {
     $env:LOCAL_AI_OLLAMA_URL = $env:OLLAMA_HOST
     $env:LOCAL_AI_CONTEXT = [string]$Context
     if ($Backend -eq 'LMStudio') { $env:LOCAL_AI_OPENAI_URL = 'http://127.0.0.1:1234/v1' }
-    if ($Context -ne 4096 -and $HarnessArguments -notcontains '--context') { $HarnessArguments = @('--context', [string]$Context) + @($HarnessArguments) }
+    if ($HarnessArguments -notcontains '--context') { $HarnessArguments = @('--context', [string]$Context) + @($HarnessArguments) }
     & $python.Source $script @HarnessArguments
     $result = $LASTEXITCODE
 } finally {

@@ -29,3 +29,5 @@ work/*
 !.env.example
 secrets.*
 credentials.*
+.webui_secret_key
+webui_secret_key.txt

@@ -12,6 +12,14 @@
   let range = '1h';
   let refreshing = false, loadingHistory = false, lastSpeedUpdated = 0;
 
+  function renderUsage(){
+    let rows=[];try{rows=JSON.parse(localStorage.getItem('gwen_token_history')||'[]')}catch{}
+    const now=Date.now(),cut=now-({ '1h':3600000,'6h':21600000,'24h':86400000,'7d':604800000 }[range]||3600000);
+    rows=rows.filter(x=>x.ts>=cut);const total=rows.reduce((n,x)=>n+(Number(x.tokens)||0),0),last=rows.at(-1),svg=$('chart-usage-session');
+    $('usage-session').textContent=total.toLocaleString();$('usage-last').textContent=last?`${last.tokens.toLocaleString()} tokens`:'--';$('usage-last-model').textContent=last?`${last.model} · ${last.source==='backend'?'measured':'estimated'}`:'No generations in this range';$('usage-rate').textContent=last&&last.rate?`${last.source==='backend'?'':'~'}${last.rate.toFixed(1)} tok/s`:'--';
+    if(svg&&rows.length){const vals=rows.map(x=>x.tokens),max=Math.max(1,...vals),pts=vals.map((v,i)=>`${i*480/Math.max(1,vals.length-1)},${64-v/max*56}`).join(' ');svg.innerHTML=`<polyline points="${pts}" fill="none" stroke="#9bbcff" stroke-width="2"/>`;}
+  }
+
   function draw(key) {
     const config = chartConfig[key], svg = $(config.id), values = history[key];
     const width = key === 'decode' ? 960 : 480, height = key === 'decode' ? 90 : 72;
@@ -114,7 +122,7 @@
     try{const response=await fetch('http://127.0.0.1:8766/metrics',{cache:'no-store'});if(!response.ok)throw new Error('metrics unavailable');renderHardware(await response.json());$('live-dot').classList.add('on');$('live-label').textContent='LIVE';}
     catch{$('live-dot').classList.remove('on');$('live-label').textContent='OFFLINE';}
     finally{refreshing=false;}
-    renderSpeed();
+    renderSpeed();renderUsage();
   }
 
   document.querySelectorAll('nav a').forEach(link=>link.addEventListener('click',()=>document.querySelectorAll('nav a').forEach(item=>item.classList.toggle('active',item===link))));
@@ -123,6 +131,7 @@
   }));
   $('refresh').addEventListener('click',()=>{refresh();loadHistory();});
   window.addEventListener('storage',renderSpeed);
+  window.addEventListener('storage',renderUsage);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadHistory();}});
   refresh();loadHistory();
   setInterval(refresh,1500);setInterval(renderSpeed,400);setInterval(loadHistory,5000);

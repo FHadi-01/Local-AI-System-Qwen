@@ -367,7 +367,9 @@ class Runtime:
         size = _as_int(raw.get("size"))
         size_mb = _as_int(spec.get("size_mb")) or (math.ceil(size / MIB) if size is not None else None)
         loaded_vram = _as_int((running or {}).get("size_vram"))
-        loaded_context = _as_int((running or {}).get("context_length"))
+        raw_meta = raw.get("meta") if isinstance(raw.get("meta"), dict) else {}
+        loaded_context = (_as_int((running or {}).get("context_length"))
+                          or _as_int(raw_meta.get("n_ctx")))
         # An OpenAI-style local endpoint may serve an already-resident model, but
         # only trust that for memory accounting if config explicitly declares it.
         loaded = running is not None or bool(spec.get("loaded", backend.get("loaded", False)))
@@ -544,14 +546,14 @@ class Runtime:
                 effective += sum(m.loaded_vram_mb or 0 for m in self.models if m.backend == model.backend and m.loaded)
             if self.hardware.total_vram_mb:
                 effective = min(effective, self.hardware.total_vram_mb)
-        ram_required = _as_int(spec.get("min_free_ram_mb"))
-        if not force and ram_required is not None and (self.hardware.available_ram_mb is None or self.hardware.available_ram_mb < ram_required):
-            return None, f"needs {ram_required} MiB free host RAM"
         # A running endpoint with known loaded context has already demonstrated fit.
         if model.loaded and model.loaded_context and desired <= model.loaded_context:
             threshold = model.loaded_vram_mb or threshold
             return Route(model.name, model.backend, desired, threshold, effective,
                          f"already loaded at {model.loaded_context} tokens; reusing model", True), ""
+        ram_required = _as_int(spec.get("min_free_ram_mb"))
+        if not force and ram_required is not None and (self.hardware.available_ram_mb is None or self.hardware.available_ram_mb < ram_required):
+            return None, f"needs {ram_required} MiB free host RAM"
         if threshold is None and not force:
             return None, "no credible VRAM estimate; set model min_free_vram_mb or use explicit --force"
         if effective is None and not force:

@@ -8,9 +8,33 @@ from local_ai_tools import WorkspaceTools
 from local_ai_runtime import Runtime, Route, ChatResult, classify_task, RoutingError, _base_url
 from local_ai_agent import Agent
 from types import SimpleNamespace
+from local_web_tools import PublicWebTools
+from github_tools import github_read
+from local_ai_tools import ToolError
 
 
 class ToolTests(unittest.TestCase):
+    def test_github_read_rejects_untrusted_arguments(self):
+        for owner, repo, view in [('bad/owner', 'repo', 'repository'), ('owner', '../repo', 'issues'),
+                                   ('owner', 'repo', 'delete')]:
+            with self.assertRaises(ToolError):
+                github_read(owner, repo, view)
+        with patch('github_tools.shutil.which', return_value='gh'), \
+             patch('github_tools.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='{}')) as run:
+            self.assertIn('untrusted', github_read('owner', 'repo', 'issues'))
+            self.assertEqual(run.call_args.args[0][-1], 'repos/owner/repo/issues?state=open&per_page=20')
+
+    def test_research_uses_bounded_sources_and_reports_failure(self):
+        with tempfile.TemporaryDirectory(prefix='gwen-research-') as folder:
+            web = PublicWebTools(Path(folder))
+            with patch.object(web, 'search', return_value='1. Example\n   https://example.com/a'), \
+                 patch.object(web, 'read_page', return_value='Source: https://example.com/a\nEvidence') as read:
+                result = web.deep_research('a topic')
+                self.assertIn('https://example.com/a', result)
+                self.assertEqual(read.call_count, 1)
+            with patch.object(web, 'search', return_value='No results'):
+                self.assertIn('No readable sources', web.deep_research('a topic'))
+
     def test_permissions_and_calculator(self):
         with tempfile.TemporaryDirectory(prefix='local-ai-test-') as folder:
             root = Path(folder)
@@ -21,6 +45,9 @@ class ToolTests(unittest.TestCase):
             self.assertIn('Wrote', tools.dispatch('write_file', {'path':'probe.txt','content':'ready\n'}))
             self.assertEqual((root/'probe.txt').read_bytes(), b'ready\n')
             self.assertIn('ready', tools.dispatch('read_file', {'path':'probe.txt'}))
+            info = json.loads(tools.dispatch('file_info', {'path':'probe.txt'}))
+            self.assertEqual(info['size_bytes'], 6)
+            self.assertTrue(info['ends_with_newline'])
             for path in ['../outside.txt', 'C:/outside.txt', '.env', 'probe.txt:stream', 'NUL.txt']:
                 self.assertTrue(tools.dispatch('write_file', {'path':path,'content':'no'}).startswith('Tool error:'))
             self.assertTrue(tools.dispatch('write_file', {'path':'probe.txt','content':'no'}).startswith('Tool error:'))
@@ -31,6 +58,9 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(reader.dispatch('write_file', {'path':'extra.txt','content':'no'}).startswith('Tool error:'))
             editor = WorkspaceTools(root, allow_overwrite=True)
             self.assertIn('Edited', editor.dispatch('edit_file', {'path':'probe.txt','old_text':'ready','new_text':'verified'}))
+            self.assertEqual((root/'probe.txt').read_bytes(), b'verified\n')
+            (root/'probe.txt').write_bytes(b'verified')
+            self.assertIn('Added LF', editor.dispatch('ensure_final_newline', {'path':'probe.txt','style':'LF'}))
             self.assertEqual((root/'probe.txt').read_bytes(), b'verified\n')
 
     def test_local_routes(self):
@@ -58,6 +88,9 @@ class ToolTests(unittest.TestCase):
                 if role=='PLANNER':
                     assert not names
                     return reply('Create and verify the file.')
+                if role=='RESEARCHER':
+                    assert 'write_file' not in names
+                    return reply('No existing file is needed.')
                 if role=='WORKER':
                     assert 'write_file' in names
                     if last=='user': return call('write_file',{'path':'mock.txt','content':'verified\n'})
@@ -67,13 +100,18 @@ class ToolTests(unittest.TestCase):
                     if last=='user': return call('read_file',{'path':'mock.txt'})
                     assert 'verified' in messages[-1]['content']
                     return reply('VERDICT: PASS\nVerified.')
+                if role=='TESTER':
+                    assert 'write_file' not in names and 'read_file' in names
+                    if last=='user': return call('read_file',{'path':'mock.txt'})
+                    assert 'verified' in messages[-1]['content']
+                    return reply('The file contains verified.')
                 raise AssertionError(role)
         with tempfile.TemporaryDirectory(prefix='local-ai-swarm-') as folder:
             args=SimpleNamespace(agent=True,workspace=Path(folder),overwrite=False,allow_commands=False,think=False,task='auto',image=None,context=4096,force=False,model=None,no_benchmark=True,max_rounds=3,max_tools=8,time_budget=30,route_only=False,swarm=True,max_tokens=256,temperature=0.0,no_log=True)
             agent=Agent(FakeRuntime(),args)
             self.assertEqual(agent.run('Create mock.txt'), 'Verified.')
             self.assertEqual((Path(folder)/'mock.txt').read_bytes(), b'verified\n')
-            self.assertEqual(agent.tool_count,2)
+            self.assertEqual(agent.tool_count,3)
 
 if __name__=='__main__':
     unittest.main(verbosity=2)

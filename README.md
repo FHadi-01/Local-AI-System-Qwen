@@ -1,4 +1,4 @@
-# Local AI Harness — ASUS TUF A18 / RTX 5070 Laptop
+# Project G.W.E.N — Local AI for ASUS TUF A18 / RTX 5070 Laptop
 
 ## Launch now
 
@@ -32,7 +32,7 @@ If PowerShell policy blocks the scripts, use the supplied `.cmd` launcher, which
 
 Your existing 5.24 GiB Qwen3.5-9B Q4_K_M GGUF was found under LM Studio's model directory and imported locally as `local-qwen3.5-9b:latest` using Qwen3.5's native renderer and parser. No model redownload was needed. Ollama confirmed completion, tools and thinking support; the actual inference runner offloaded **33/33 layers** and `ollama ps` reported **100% GPU** with a 4,096-token context.
 
-The launcher uses a dedicated private server `127.0.0.1:11438`, a project-local model store (`models/`), one request and one loaded model, Flash Attention, Q8 KV cache, 4K default context, 10-minute keepalive, and a persistent project-local CUDA JIT cache. Settings are applied to the new server process, not globally to Windows. If a server already occupies the port, setup warns that its settings cannot be guaranteed. It never kills unrelated processes.
+The launcher uses a dedicated private server `127.0.0.1:11438`, a project-local model store (`models/`), one request and one loaded Ollama model, Flash Attention, Q8 KV cache, 16K default context, 10-minute keepalive, and a persistent project-local CUDA JIT cache. Settings are applied to a new server process, not globally to Windows. If a server already occupies the port, setup warns that its settings cannot be guaranteed. It never kills unrelated processes.
 
 ## Real benchmark, 17 December 2026
 
@@ -49,13 +49,23 @@ The seven checks cover arithmetic, structured extraction, dependency planning, P
 - `--think auto` defaults to fast direct generation for simple/tool tasks and thinking for direct reasoning or coding; explicit `--think on/off` overrides this. For more difficult tasks, enable thinking and permit a higher time/output budget. The calculation tool handles exact bounded numeric arithmetic in agent mode.
 - `--swarm` runs a planner, read-only researcher, worker, read-only tester and reviewer, then one repair/re-review if needed. This is a sequential same-model workflow, **not parallel copies of a bigger model**; it adds inference time to improve evidence gathering and independent checks. One model stays resident to limit GPU contention. Simple tasks should use ordinary agent mode.
 - `--agent` enables workspace-scoped file tools. Default workspace is `work/`. `--workspace 'C:\path\to\project'` explicitly selects an existing project. `--overwrite` permits existing-file replacement and edits. `--allow-commands` enables only predefined Python/Node/npm test/build checks; use it only in trusted projects because those checks execute project code. There is no arbitrary shell, browser, network, external publishing, credential access, or unrestricted filesystem tool. Path protections are defense-in-depth, not an operating-system sandbox. Quality is bounded by the model; verify consequential output.
-- `--max-rounds`, `--max-tools`, `--time-budget`, `--max-tokens` and `--context` control practical resource limits. 4K is the confirmed baseline; larger contexts consume VRAM and are not validated. The router can reduce a requested context to fit; `--force` bypasses memory estimation and should not be used routinely. The CLI caps tool outputs and avoids forwarding prompts/file contents into persistent run logs.
+- `--max-rounds`, `--max-tools`, `--time-budget`, `--max-tokens` and `--context` control practical resource limits. The original benchmark used 4K; live single-request checks now confirmed 16K for both Ollama models. Larger contexts consume VRAM and long-prompt quality was not benchmarked. The router can reduce a requested context to fit; `--force` bypasses memory estimation and should not be used routinely. The CLI caps tool outputs and avoids forwarding prompts/file contents into persistent run logs.
 
 ## System monitor and token speed
 
 The WebUI launcher starts a hidden read-only hardware sampler with 5-second samples retained for 7 days in `outputs/resource_history.sqlite3`. The monitor charts support 1-hour, 6-hour, 24-hour and 7-day ranges, with yellow caution lines for GPU utilization (95%), GPU temperature (85 C), VRAM, CPU, RAM and disk usage. Current readings refresh every 1.5 seconds; charts load persisted history even after the monitor tab was closed. Completed chat generation speeds are recorded locally for the inference history chart. The token tracker handles OpenAI-style SSE, NDJSON and JSON responses without reading the prompt body; it uses backend token/timing counts when available and marks estimates with `~`. GPU readings use `nvidia-smi`; CPU, memory and battery use Windows APIs; network and disk activity use `psutil` when installed; active model allocation comes from Ollama's local `/api/ps`. Some laptop sensors, disk I/O and FPS may be unavailable. Rerun `start_webui.ps1` after asset changes, then hard-refresh Open WebUI.
 
 ## Optional alternative models
+
+The single G.W.E.N. WebUI at `http://127.0.0.1:3000` connects to the two local Ollama models and `qwen4-fable` from llama.cpp. The **Models** menu in the lower-right of the chat starts and stops each model and refreshes its live state every five seconds. **Running** means loaded and ready, **Idle** means installed but unloaded, and **Offline** means its server or model is unavailable. WebUI startup leaves Fable off until you press Start; use `start_webui.ps1 -StartFable` to launch it immediately. Fable allocates one 16K-token slot with Q8 KV cache and four GPU layers; the remaining work runs on CPU. Fable may be slower on long prompts. The llama.cpp UI on port 8091 is the inference endpoint; use G.W.E.N. WebUI for chat.
+
+## Memory and local self-repair
+
+`start_webui.ps1` now enables the project workspace tools by default. In a new chat, select the Project G.W.E.N MCP server under **+ > Tools**, then ask the selected local model to inspect a file, fix it, and run `run_project_check`. Its tools can read, create and edit files inside this harness, inspect exact byte counts and trailing newlines, and run only predefined Python/Node/npm checks. To launch with read-only workspace access, use `start_webui.ps1 -SelfRepair:$false`. The local tools are bounded, but project tests can execute code from this workspace, so review consequential changes.
+
+For a dedicated local repair run, use `self_repair.ps1 -Task 'Describe the issue and desired result'`. It uses the 9B model by default, with a planner, worker, tester, reviewer and one repair pass. Pass `-Workspace 'C:\path\to\project'` for another trusted project or `-Model qwen4-fable/qwen4-fable` to try Fable. The repair path was smoke-tested with a real file change, exact byte inspection and an independent review; that does not make model output infallible.
+
+Open WebUI's saved memory background review and context compaction are enabled on this installation. Review or delete memories under **Settings > Personalization**. Reviews run every ten turns; compaction starts when a conversation is estimated at 12,000 tokens and keeps approximately 25% of recent messages. These features summarize prior chat; they do not alter model weights or guarantee recall. A long single message can still exceed 16K tokens.
 
 The installed and verified models are your local Qwen3.5 9B and Qwen3.5 4B. Both appear in the same Open WebUI model selector; use 4B for faster everyday requests and 9B for more demanding reasoning and coding. The 2B alternative is configured in the router but is not installed. When the Ollama registry is reachable, download additional profiles with:
 

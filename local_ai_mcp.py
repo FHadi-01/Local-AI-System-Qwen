@@ -8,6 +8,7 @@ from mcp.server.fastmcp import FastMCP
 
 from local_ai_tools import WorkspaceTools
 from local_web_tools import PublicWebTools
+from github_tools import github_read
 
 
 def main() -> None:
@@ -17,6 +18,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--allow-write", action="store_true", help="Expose create/edit tools")
     parser.add_argument("--allow-overwrite", action="store_true", help="Allow replacing existing files")
+    parser.add_argument("--allow-commands", action="store_true", help="Expose predefined project test and build checks")
     parser.add_argument("--allow-web", action="store_true", help="Expose public-web search and page reading")
     parser.add_argument("--allow-download", action="store_true", help="Allow bounded document downloads into workspace/downloads")
     args = parser.parse_args()
@@ -26,9 +28,10 @@ def main() -> None:
         parser.error("--allow-download requires --allow-web")
 
     root = args.workspace.expanduser().resolve()
-    tools = WorkspaceTools(root, allow_write=args.allow_write, allow_overwrite=args.allow_overwrite)
+    tools = WorkspaceTools(root, allow_write=args.allow_write, allow_overwrite=args.allow_overwrite,
+                           allow_commands=args.allow_commands)
     web = PublicWebTools(root) if args.allow_web else None
-    mcp = FastMCP("Local AI Harness", host=args.host, port=args.port)
+    mcp = FastMCP("Project G.W.E.N", host=args.host, port=args.port)
 
     @mcp.tool()
     def calculate(expression: str) -> str:
@@ -55,6 +58,11 @@ def main() -> None:
             params["end_line"] = end_line
         return tools.dispatch("read_file", params)
 
+    @mcp.tool()
+    def file_info(path: str) -> str:
+        """Inspect exact file byte count, SHA-256 and trailing newline for a UTF-8 text file."""
+        return tools.dispatch("file_info", {"path": path})
+
     if args.allow_write:
         @mcp.tool()
         def write_file(path: str, content: str) -> str:
@@ -67,7 +75,28 @@ def main() -> None:
             return tools.dispatch("edit_file", {"path": path, "old_text": old_text, "new_text": new_text,
                                                  "replace_all": replace_all})
 
+        @mcp.tool()
+        def ensure_final_newline(path: str, style: str = "LF") -> str:
+            """Append a missing LF or CRLF newline to a UTF-8 text file; requires overwrite permission."""
+            return tools.dispatch("ensure_final_newline", {"path": path, "style": style})
+
+    if args.allow_commands:
+        @mcp.tool()
+        def run_project_check(check: str) -> str:
+            """Run an allowlisted project check: python_unittest, python_pytest, node_test, npm_test, or npm_build."""
+            return tools.dispatch("run_project_check", {"check": check})
+
     if web:
+        @mcp.tool()
+        def github_inspect(owner: str, repo: str, view: str = "repository") -> str:
+            """Read repository details, open issues, or pull requests using GitHub CLI authentication."""
+            return github_read(owner, repo, view)
+
+        @mcp.tool()
+        def deep_research(topic: str) -> str:
+            """Search multiple angles and read up to five public sources for a cited research answer."""
+            return web.deep_research(topic)
+
         @mcp.tool()
         def search_web(query: str, max_results: int = 5) -> str:
             """Search the public web for current information and return result titles and source URLs."""
@@ -84,7 +113,7 @@ def main() -> None:
                 """Download a supported document (max 25 MiB) into workspace/downloads; existing files are never replaced."""
                 return web.download(url)
 
-    print(f"Local AI Harness MCP listening at http://{args.host}:{args.port}/mcp; workspace={root}; web={bool(web)}; downloads={args.allow_download}", flush=True)
+    print(f"Project G.W.E.N MCP listening at http://{args.host}:{args.port}/mcp; workspace={root}; write={args.allow_write}; overwrite={args.allow_overwrite}; checks={args.allow_commands}; web={bool(web)}; downloads={args.allow_download}", flush=True)
     mcp.run(transport="streamable-http")
 
 

@@ -8,7 +8,7 @@ param(
     [switch]$ImportExisting9B,
     [string]$Existing9BPath,
     [switch]$HealthCheck,
-    [ValidateRange(1024, 16384)][int]$Context = 4096,
+    [ValidateRange(1024, 16384)][int]$Context = 16384,
     [ValidateRange(1024,65535)][int]$Port = 11438
 )
 
@@ -199,7 +199,7 @@ try {
         else {
             if ($installed -contains 'qwen3.5:4b' -and $fresh.Free -ge 4800) { $candidate = 'qwen3.5:4b' }
             elseif ($installed -contains 'qwen3.5:2b' -and $fresh.Free -ge 3500) { $candidate = 'qwen3.5:2b' }
-            elseif ($installed -contains 'local-qwen3.5-9b:latest' -and $fresh.Free -ge 5800 -and $Context -le 4096) { $candidate = 'local-qwen3.5-9b:latest' }
+            elseif ($installed -contains 'local-qwen3.5-9b:latest' -and $fresh.Free -ge 5800) { $candidate = 'local-qwen3.5-9b:latest' }
             elseif ($installed -contains 'qwen3.5:9b' -and $fresh.Free -ge 7000) { $candidate = 'qwen3.5:9b' }
             if (-not $candidate) { Write-Warning 'Health check skipped: no installed test model passes this conservative free-VRAM guard.' }
         }

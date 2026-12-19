@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Resource Monitor | Local AI</title>
+  <title>Project G.W.E.N 2.0 | Dashboard</title>
   <style>
     :root { color-scheme:dark; --bg:#090909; --panel:#151515; --line:#303030; --text:#f2f2f2; --muted:#a1a1a1; --white:#e4e4e4; --light:#bdbdbd; --mid:#929292; --hazard:#e1b647; }
     * { box-sizing:border-box; }
@@ -52,6 +52,7 @@
     .detail { min-width:0; padding:12px 14px; background:#141414; }
     .detail-label { color:#9c9c9c; font:600 9px/1.3 ui-monospace,Consolas,monospace; letter-spacing:.1em; text-transform:uppercase; }
     .detail-value { margin-top:5px; overflow:hidden; color:#ededed; font:550 12px/1.35 ui-monospace,Consolas,monospace; text-overflow:ellipsis; white-space:nowrap; }
+    .workflow { display:block; color:inherit; text-decoration:none; transition:background .16s,transform .16s; }.workflow:hover { background:#222; transform:translateY(-2px); }
     .inference { padding:18px; border:1px solid #353535; border-radius:9px; background:linear-gradient(135deg,#191919,#111111); }
     .inference-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
     .model-name { margin-top:7px; overflow:hidden; font-size:19px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
@@ -72,10 +73,10 @@
 <body>
   <main class="shell">
     <header>
-      <div><div class="eyebrow">SYSTEM / 02</div><h1>Resource monitor</h1><p class="subtitle">Live hardware telemetry and local inference performance.</p></div>
+      <div><div class="eyebrow">PROJECT G.W.E.N 2.0 / DASHBOARD</div><h1>Workspace overview</h1><p class="subtitle">Live resources, model throughput, token usage, and task shortcuts.</p></div>
       <div class="header-actions"><div class="live"><span class="dot" id="live-dot"></span><span id="live-label">Connecting</span></div><button id="refresh" type="button">Refresh</button><a class="back" href="/">Back to chat</a></div>
     </header>
-    <nav aria-label="Monitor sections"><a class="active" href="#overview">Overview</a><a href="#inference">Inference</a></nav>
+    <nav aria-label="Workspace sections"><a class="active" href="#overview">Overview</a><a href="#inference">Inference</a><a href="#usage">Token analytics</a><a href="#workflows">Workflows</a></nav>
     <div class="history-toolbar"><div class="range-picker" role="group" aria-label="Chart history range"><button type="button" data-range="1h" class="active">1 hour</button><button type="button" data-range="6h">6 hours</button><button type="button" data-range="24h">24 hours</button><button type="button" data-range="7d">7 days</button></div><div class="history-legend"><i></i>caution threshold <span id="history-status">Collecting in background</span></div></div>
     <section id="overview" class="grid" aria-label="Live resource charts">
       <article class="card"><div class="card-head"><span>GPU utilization</span><i class="dot"></i></div><div class="metric"><span id="gpu-util">--</span><span class="unit">%</span></div><div class="caption" id="gpu-name">NVIDIA GPU</div><svg class="chart" id="chart-gpu" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="GPU utilization history"></svg></article>
@@ -84,6 +85,21 @@
       <article class="card"><div class="card-head"><span>CPU utilization</span><i class="dot"></i></div><div class="metric"><span id="cpu-util">--</span><span class="unit">%</span></div><div class="caption" id="cpu-caption">System-wide CPU / -- C / -- MHz</div><svg class="chart" id="chart-cpu" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="CPU utilization history"></svg></article>
       <article class="card violet"><div class="card-head"><span>System memory</span><i class="dot"></i></div><div class="metric"><span id="ram-percent">--</span><span class="unit">%</span></div><div class="caption" id="ram-caption">-- / -- GB</div><svg class="chart" id="chart-ram" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="System memory history"></svg></article>
       <article class="card amber"><div class="card-head"><span>Workspace disk</span><i class="dot"></i></div><div class="metric"><span id="disk-percent">--</span><span class="unit">%</span></div><div class="caption" id="disk-caption">-- / -- GB</div><svg class="chart" id="chart-disk" viewBox="0 0 480 72" preserveAspectRatio="none" aria-label="Disk usage history"></svg></article>
+    </section>
+    <div class="section-head" id="usage"><h2>Token analytics</h2><span class="updated">Local browser history · usage counts when the backend reports them</span></div>
+    <section class="grid" aria-label="Token usage analytics">
+      <article class="card"><div class="card-head"><span>Session output</span><i class="dot"></i></div><div class="metric" id="usage-session">--</div><div class="caption">Output tokens in this browser session</div><svg class="chart" id="chart-usage-session" viewBox="0 0 480 72" preserveAspectRatio="none"></svg></article>
+      <article class="card amber"><div class="card-head"><span>Last response</span><i class="dot"></i></div><div class="metric" id="usage-last">--</div><div class="caption" id="usage-last-model">Exact count when supplied by the backend</div></article>
+      <article class="card violet"><div class="card-head"><span>Decode speed</span><i class="dot"></i></div><div class="metric" id="usage-rate">--</div><div class="caption">Measured or visibly marked estimate</div></article>
+    </section>
+    <div class="section-head" id="workflows"><h2>Task workflows</h2><span class="updated">Select a task to prepare it in chat</span></div>
+    <section class="detail-grid" aria-label="Task workflow shortcuts">
+      <a class="detail workflow" href="/?gwen-task=research"><div class="detail-label">01 / Research</div><div class="detail-value">Deep research · source checks · synthesis →</div></a>
+      <a class="detail workflow" href="/?gwen-task=coding"><div class="detail-label">02 / Build</div><div class="detail-value">Coding · implementation · refactoring →</div></a>
+      <a class="detail workflow" href="/?gwen-task=debug"><div class="detail-label">03 / Diagnose</div><div class="detail-value">Debug · trace analysis · root cause →</div></a>
+      <a class="detail workflow" href="/?gwen-task=review"><div class="detail-label">04 / Review</div><div class="detail-value">Code review · risks · test gaps →</div></a>
+      <a class="detail workflow" href="/?gwen-task=plan"><div class="detail-label">05 / Plan</div><div class="detail-value">Project planning · steps · tradeoffs →</div></a>
+      <a class="detail workflow" href="/?gwen-task=explain"><div class="detail-label">06 / Learn</div><div class="detail-value">Explain · summarize · teach →</div></a>
     </section>
     <div class="section-head"><h2>Additional telemetry</h2><span class="updated" id="updated-at">Waiting for telemetry</span></div>
     <section class="detail-grid" aria-label="Additional live metrics">
@@ -114,6 +130,6 @@
     </section>
     <p class="footnote">Live readings refresh every 1.5 seconds. Background history is sampled every 5 seconds and retained for 7 days. Yellow dashed lines mark caution levels; thresholds are guides, not automatic shutdown limits. Some laptop sensors and FPS require sources the system may not expose.</p>
   </main>
-  <script defer src="/static/local-ai-system-monitor.js?v=7"></script>
+  <script defer src="/static/local-ai-system-monitor.js?v=8"></script>
 </body>
 </html>
